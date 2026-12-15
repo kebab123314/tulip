@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>I Love You Tulip</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;background:#000;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  .ui{position:fixed;left:0;right:0;text-align:center;color:#fff;pointer-events:none;
+      font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:opacity .7s}
+  #title{top:calc(env(safe-area-inset-top) + 8vh);font-weight:300;letter-spacing:.22em;
+         font-size:clamp(10px,2vw,15px);text-transform:uppercase;color:rgba(255,255,255,.72)}
+  #caption{bottom:calc(env(safe-area-inset-bottom) + 8vh);opacity:0;font-weight:300;
+           font-size:clamp(20px,4vw,34px);letter-spacing:.3em;text-transform:uppercase;
+           text-shadow:0 0 22px rgba(255,90,130,.9);transition:opacity .45s}
+  #hint{bottom:calc(env(safe-area-inset-bottom) + 3vh);opacity:0;font-size:12px;letter-spacing:.06em;color:rgba(255,255,255,.5)}
+  #replay{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:12px;z-index:5;
+          background:rgba(0,0,0,.35);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;
+          padding:8px 16px;font:400 13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.06em;cursor:pointer}
+  #replay:hover{border-color:#fff}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="title" class="ui"></div>
+<div id="caption" class="ui"></div>
+<div id="hint" class="ui"></div>
+<button id="replay" type="button">&#8635; Replay</button>
+<noscript><p style="color:#fff;font-family:sans-serif;text-align:center">Please enable JavaScript to see the tulip.</p></noscript>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- "I love you" in many languages ---------- */
+const LANGS = [
+ ['English',"I love you"],['Filipino',"Mahal kita"],['Spanish',"Te amo"],['French',"Je t'aime"],
+ ['German',"Ich liebe dich"],['Italian',"Ti amo"],['Portuguese',"Eu te amo"],['Dutch',"Ik hou van je"],
+ ['Swedish',"Jag älskar dig"],['Norwegian',"Jeg elsker deg"],['Danish',"Jeg elsker dig"],['Finnish',"Rakastan sinua"],
+ ['Icelandic',"Ég elska þig"],['Polish',"Kocham cię"],['Czech',"Miluji tě"],['Slovak',"Ľúbim ťa"],
+ ['Slovenian',"Ljubim te"],['Croatian',"Volim te"],['Serbian',"Волим те"],['Macedonian',"Те сакам"],
+ ['Bulgarian',"Обичам те"],['Russian',"Я тебя люблю"],['Ukrainian',"Я тебе кохаю"],['Belarusian',"Я цябе кахаю"],
+ ['Romanian',"Te iubesc"],['Hungarian',"Szeretlek"],['Greek',"Σ' αγαπώ"],['Albanian',"Të dua"],
+ ['Turkish',"Seni seviyorum"],['Lithuanian',"Aš tave myliu"],['Latvian',"Es tevi mīlu"],['Estonian',"Ma armastan sind"],
+ ['Irish',"Tá grá agam duit"],['Scottish Gaelic',"Tha gaol agam ort"],['Welsh',"Rwy'n dy garu di"],['Catalan',"T'estimo"],
+ ['Galician',"Quérote"],['Basque',"Maite zaitut"],['Maltese',"Inħobbok"],['Luxembourgish',"Ech hunn dech gär"],
+ ['Esperanto',"Mi amas vin"],['Indonesian',"Aku cinta kamu"],['Malay',"Saya cintakan awak"],['Vietnamese',"Anh yêu em"],
+ ['Cebuano',"Gihigugma tika"],['Ilocano',"Ay-ayaten ka"],['Thai',"ฉันรักเธอ"],['Lao',"ຂ້ອຍຮັກເຈົ້າ"],
+ ['Khmer',"ខ្ញុំស្រលាញ់អ្នក"],['Burmese',"ချစ်တယ်"],['Chinese',"我爱你"],['Cantonese',"我愛你"],
+ ['Japanese',"愛してる"],['Korean',"사랑해"],['Mongolian',"Би чамд хайртай"],['Hindi',"मुझे तुमसे प्यार है"],
+ ['Bengali',"আমি তোমাকে ভালোবাসি"],['Urdu',"مجھے تم سے محبت ہے"],['Punjabi',"ਮੈਨੂੰ ਤੇਰੇ ਨਾਲ ਪਿਆਰ ਹੈ"],['Gujarati',"હું તને પ્રેમ કરું છું"],
+ ['Marathi',"माझं तुझ्यावर प्रेम आहे"],['Tamil',"நான் உன்னை காதலிக்கிறேன்"],['Telugu',"నేను నిన్ను ప్రేమిస్తున్నాను"],
+ ['Kannada',"ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ"],['Malayalam',"ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു"],['Nepali',"म तिमीलाई माया गर्छु"],
+ ['Sinhala',"මම ඔබට ආදරෙයි"],['Arabic',"أحبك"],['Persian',"دوستت دارم"],['Hebrew',"אני אוהב אותך"],
+ ['Kurdish',"Ez te hez dikim"],['Georgian',"მიყვარხარ"],['Armenian',"Ես քեզ սիրում եմ"],['Azerbaijani',"Mən səni sevirəm"],
+ ['Kazakh',"Мен сені сүйемін"],['Uzbek',"Men seni sevaman"],['Swahili',"Nakupenda"],['Zulu',"Ngiyakuthanda"],
+ ['Xhosa',"Ndiyakuthanda"],['Afrikaans',"Ek is lief vir jou"],['Yoruba',"Mo nifẹ rẹ"],['Igbo',"Hụrụ m gị n'anya"],
+ ['Amharic',"እወድሃለሁ"],['Somali',"Waan ku jeclahay"],['Shona',"Ndinokuda"],['Malagasy',"Tiako ianao"],
+ ['Haitian Creole',"Mwen renmen w"],['Quechua',"Munakuyki"],['Guarani',"Rohayhu"],['Maori',"Aroha au ki a koe"],
+ ['Hawaiian',"Aloha au iā ʻoe"],['Samoan',"Ou te alofa ia te oe"],['Hmong',"Kuv hlub koj"]
+];
+
+const FONT = '"Segoe UI","Noto Sans","Noto Sans Khmer","Noto Sans Lao","Noto Sans Myanmar","Noto Sans Ethiopic","Nirmala UI","Leelawadee UI","Myanmar Text","Ebrima","Khmer UI","Hiragino Sans","Yu Gothic","Malgun Gothic","Microsoft YaHei",system-ui,sans-serif';
+
+/* ---------- constants ---------- */
+const WW = 1000, WH = 1180;       // world size (units)
+const FS = 5.0, LH = 7.2, GAP = 3; // font size / line height / gap between words (world units)
+const WGT = 600;                  // font weight (bolder = brighter silhouette)
+const FIT = {x:500, y:625};       // centre of the tulip when fully zoomed out
+const OPEN_MAX = 0.26;            // how far the side petals swing outward when the tulip opens (radians)
+const BLOOM_P  = 11.5;            // seconds for one full open -> hold -> close cycle
+const BUILD_SPAN = 7.0, WORD_DUR = 1.7, BUILD_END = BUILD_SPAN + WORD_DUR + 0.8; // seconds
+
+// which words the camera visits (English first). p = tulip part, x/y = rough spot
+const STOPS = [
+  {lang:'English',  x:500, y:420, p:3},
+  {lang:'Filipino', x:340, y:420, p:1},
+  {lang:'Spanish',  x:660, y:420, p:2},
+  {lang:'Japanese', x:500, y:250, p:3},
+  {lang:'Korean',   x:350, y:300, p:1},
+  {lang:'Chinese',  x:650, y:300, p:2},
+  {lang:'Arabic',   x:500, y:565, p:3},
+  {lang:'Hindi',    x:370, y:935, p:5},
+  {lang:'French',   x:630, y:915, p:6},
+  {lang:'Thai',     x:500, y:1040,p:4}
+];
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const easeIO=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+
+/* ---------- DOM / canvas ---------- */
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+const elTitle=document.getElementById('title'), elCap=document.getElementById('caption'), elHint=document.getElementById('hint');
+let W=0,H=0,dpr=1,fitZ=.5;
+const cam={x:500,y:700,z:.5};
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth; H=window.innerHeight;
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  fitZ=Math.min(W*0.94/610, H*0.9/1050);
+}
+window.addEventListener('resize',resize);
+resize();
+const zmin=()=>fitZ*0.7, ZMAX=70;
+
+/* ---------- measure words ---------- */
+const mctx=document.createElement('canvas').getContext('2d');
+mctx.font=WGT+' 100px '+FONT;
+const queue=LANGS.map(([n,t])=>({n,t,w:Math.max(8,mctx.measureText(t).width*FS/100)}));
+queue.push({...queue[0]}); // English shows up a bit more often
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}}
+shuffle(queue);
+
+/* ---------- tulip mask (what part of the flower each world pixel belongs to) ---------- */
+const LEAF_L={B:[498,1060],T:[270,790]}, LEAF_R={B:[503,1000],T:[735,800]};
+const part=new Uint8Array(WW*WH);
+const occ =new Uint8Array(WW*WH);
+(function buildMask(){
+  const c=document.createElement('canvas'); c.width=WW; c.height=WH;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  const id=n=>`rgb(${n*40},0,0)`;
+  const leaf=(B,T,a,b)=>{
+    const mx=(B[0]+T[0])/2,my=(B[1]+T[1])/2,dx=T[0]-B[0],dy=T[1]-B[1],L=Math.hypot(dx,dy),nx=dy/L,ny=-dx/L;
+    g.beginPath(); g.moveTo(B[0],B[1]);
+    g.quadraticCurveTo(mx+nx*a,my+ny*a,T[0],T[1]);
+    g.quadraticCurveTo(mx-nx*b,my-ny*b,B[0],B[1]); g.closePath(); g.fill();
+  };
+  g.fillStyle=id(5); leaf(LEAF_L.B,LEAF_L.T,90,25);
+  g.fillStyle=id(6); leaf(LEAF_R.B,LEAF_R.T,25,90);
+  g.strokeStyle=id(4); g.lineWidth=42; g.lineCap='butt';
+  g.beginPath(); g.moveTo(500,640); g.bezierCurveTo(497,800,505,980,500,1140); g.stroke();
+  const side=(m)=>{ const X=x=>m?1000-x:x;
+    g.beginPath(); g.moveTo(X(330),190);
+    g.bezierCurveTo(X(290),290,X(285),420,X(340),530);
+    g.bezierCurveTo(X(385),610,X(445),655,X(500),672);
+    g.lineTo(X(500),300);
+    g.bezierCurveTo(X(440),290,X(380),250,X(330),190);
+    g.closePath(); g.fill(); };
+  g.fillStyle=id(1); side(false);
+  g.fillStyle=id(2); side(true);
+  g.fillStyle=id(3); g.beginPath(); g.moveTo(500,135);
+  g.bezierCurveTo(415,225,370,360,400,495);
+  g.bezierCurveTo(418,580,458,640,500,672);
+  g.bezierCurveTo(542,640,582,580,600,495);
+  g.bezierCurveTo(630,360,585,225,500,135);
+  g.closePath(); g.fill();
+  const d=g.getImageData(0,0,WW,WH).data;
+  for(let i=0,j=0;i<part.length;i++,j+=4){
+    if(d[j+3]>200){const k=Math.round(d[j]/40); if(k>=1&&k<=6) part[i]=k;}
+  }
+})();
+
+/* ---------- lay words out inside the shape ---------- */
+const leafAng=(B,T)=>{let a=Math.atan2(T[1]-B[1],T[0]-B[0]); if(a>Math.PI/2)a-=Math.PI; if(a<=-Math.PI/2)a+=Math.PI; return a;};
+const PANG={1:-0.38, 2:0.38, 3:0, 4:-Math.PI/2, 5:leafAng(LEAF_L.B,LEAF_L.T), 6:leafAng(LEAF_R.B,LEAF_R.T)};
+
+function ok(x,y,p){
+  const ix=x|0, iy=y|0;
+  if(x<0||y<0||ix>=WW||iy>=WH) return false;
+  const i=iy*WW+ix; return part[i]===p && !occ[i];
+}
+function fits(cx,cy,ang,w,p){
+  const c=Math.cos(ang),s=Math.sin(ang),hw=w/2+1;
+  for(let a=-hw;;a+=3){
+    if(a>hw)a=hw;
+    for(let k=0;k<3;k++){const t=(k-1)*(LH*.5-.5); if(!ok(cx+a*c-t*s,cy+a*s+t*c,p)) return false;}
+    if(a>=hw) break;
+  }
+  return true;
+}
+function mark(cx,cy,ang,w){
+  const c=Math.cos(ang),s=Math.sin(ang),hw=w/2+GAP*.5;
+  for(let a=-hw;a<=hw;a+=.6) for(let t=-LH*.5;t<=LH*.5;t+=.6){
+    const x=cx+a*c-t*s,y=cy+a*s+t*c,ix=x|0,iy=y|0;
+    if(x>=0&&y>=0&&ix<WW&&iy<WH) occ[iy*WW+ix]=1;
+  }
+}
+const words=[];
+function place(L,cx,cy,ang,p,stop){
+  mark(cx,cy,ang,L.w);
+  const w={t:L.t,l:L.n,x:cx,y:cy,a:ang,c:Math.cos(ang),s:Math.sin(ang),w:L.w,p,stop:stop,focus:0,ft:0};
+  words.push(w); return w;
+}
+// 1) reserve spots for the words the camera will visit
+STOPS.forEach((st,i)=>{
+  const L=queue.find(q=>q.n===st.lang), ang=PANG[st.p];
+  outer: for(let r=0;r<=160;r+=5){
+    const n=r===0?1:Math.round(r/5*3)+3;
+    for(let k=0;k<n;k++){
+      const th=k/n*Math.PI*2+r, cx=st.x+Math.cos(th)*r, cy=st.y+Math.sin(th)*r;
+      if(fits(cx,cy,ang,L.w,st.p)){ st.word=place(L,cx,cy,ang,st.p,i); break outer; }
+    }
+  }
+});
+// 2) fill every part with rows of words
+let qi=0;
+function layoutPart(p){
+  const ang=PANG[p],c=Math.cos(ang),s=Math.sin(ang),OX=500,OY=650,R=950,n=queue.length;
+  for(let v=-R;v<=R;v+=LH){
+    let u=-R;
+    while(u<R){
+      const x=OX+u*c-v*s, y=OY+u*s+v*c;
+      if(!ok(x,y,p)){u+=3;continue;}
+      let placed=false;
+      for(let j=0;j<8;j++){
+        const k=(qi+j)%n, L=queue[k], uc=u+L.w/2+1;
+        const cx=OX+uc*c-v*s, cy=OY+uc*s+v*c;
+        if(fits(cx,cy,ang,L.w,p)){
+          place(L,cx,cy,ang,p,-1);
+          const tmp=queue[qi%n]; queue[qi%n]=queue[k]; queue[k]=tmp; qi++;
+          u+=L.w+GAP+1; placed=true; break;
+        }
+      }
+      if(!placed) u+=3;
+    }
+  }
+}
+[3,1,2,4,5,6].forEach(layoutPart);
+// fallback if a reserved spot could not be placed
+STOPS.forEach(st=>{
+  if(st.word) return;
+  let best=null,bd=1e12;
+  words.forEach(w=>{ if(w.l===st.lang){const d=(w.x-st.x)**2+(w.y-st.y)**2; if(d<bd){bd=d;best=w;}} });
+  st.word=best||words[0];
+});
+
+/* ---------- colours and animation parameters ---------- */
+const PAL={
+  1:{top:[255,120,150],bot:[236,44,96]},
+  2:{top:[255,120,150],bot:[236,44,96]},
+  3:{top:[255,200,214],bot:[255,92,128]},
+  4:{top:[150,250,160],bot:[70,196,104]},
+  5:{top:[130,240,150],bot:[56,178,100]},
+  6:{top:[130,240,150],bot:[56,178,100]}
+};
+let ymin=1e9,ymax=-1e9;
+words.forEach(w=>{ymin=Math.min(ymin,w.y);ymax=Math.max(ymax,w.y);});
+function rerollOffsets(w){
+  const th=Math.random()*Math.PI*2, r=260+Math.random()*460;
+  w.ox=Math.cos(th)*r; w.oy=Math.sin(th)*r; w.spin=(Math.random()-.5)*4;
+}
+words.forEach(w=>{
+  const ny=(w.y-ymin)/(ymax-ymin);
+  w.delay=(1-ny)*BUILD_SPAN*.86+Math.random()*BUILD_SPAN*.14; // bottom first, head last
+  const pal=PAL[w.p];
+  const f=w.p<=3?clamp((w.y-135)/(672-135),0,1):clamp((w.y-650)/500,0,1);
+  const j=.9+Math.random()*.16;
+  w.r=clamp(lerp(pal.top[0],pal.bot[0],f)*j,0,255);
+  w.g=clamp(lerp(pal.top[1],pal.bot[1],f)*j,0,255);
+  w.b=clamp(lerp(pal.top[2],pal.bot[2],f)*j,0,255);
+  w.css=`rgb(${w.r|0},${w.g|0},${w.b|0})`;
+  w.ph=Math.random()*6.283;
+  rerollOffsets(w);
+});
+// pivots for the bloom: side petals swing about the base of the cup, leaves sway a little
+const PIV={
+  1:{x:500,y:650,k:-OPEN_MAX}, 2:{x:500,y:650,k:OPEN_MAX}, 3:{x:500,y:650,k:0},
+  5:{x:LEAF_L.B[0],y:LEAF_L.B[1],k:-0.05}, 6:{x:LEAF_R.B[0],y:LEAF_R.B[1],k:0.05}
+};
+words.forEach(w=>{
+  const pv=PIV[w.p];
+  if(pv&&pv.k){ w.k=pv.k; w.pvx=pv.x; w.pvy=pv.y; w.dx=w.x-pv.x; w.dy=w.y-pv.y; } else w.k=0;
+  w.px=NaN; w.py=NaN; w.pc=w.c; w.ps=w.s;
+});
+elTitle.textContent=`I love you \u00b7 ${LANGS.length} languages`;
+
+/* ---------- state ---------- */
+let tStart=performance.now(), state='build', tourSegs=null, tourT0=0, fly=null;
+let lastHold=-1, dim=1, tapWord=null, capTimer=0, hintTimer=0;
+let bt=0, o=0, lastNow=0;   // bloom clock (seconds) and current openness 0..1
+const active=new Set();
+// 0 = closed bud, 1 = fully open. Opens, holds open, closes, rests, repeats.
+function bloomOpen(b){
+  const u=b%BLOOM_P;
+  if(u<3.6) return easeIO(u/3.6);
+  if(u<5.6) return 1;
+  if(u<9.2) return 1-easeIO((u-5.6)/3.6);
+  return 0;
+}
+
+/* ---------- caption helpers ---------- */
+function showCap(text,autoHideMs){
+  clearTimeout(capTimer);
+  elCap.textContent=text; elCap.style.opacity=1;
+  if(autoHideMs) capTimer=setTimeout(()=>{elCap.style.opacity=0;},autoHideMs);
+}
+function hideCap(){clearTimeout(capTimer);elCap.style.opacity=0;}
+function setFocus(w,on){ if(!w) return; w.ft=on?1:0; active.add(w); }
+function clearFocus(){ active.forEach(w=>{w.focus=0;w.ft=0;}); active.clear(); }
+function showHint(){
+  elHint.textContent='Drag \u00b7 pinch to zoom \u00b7 tap a word \u00b7 double-tap to reset';
+  elHint.style.opacity=1; clearTimeout(hintTimer); hintTimer=setTimeout(()=>{elHint.style.opacity=0;},8000);
+}
+
+/* ---------- guided tour: English first, then others, then zoom out ---------- */
+function stopZoom(wd){
+  const c=Math.abs(Math.cos(wd.a)), s=Math.abs(Math.sin(wd.a));
+  const avail=Math.min(W/Math.max(c,1e-3),H/Math.max(s,1e-3));
+  return clamp(.64*avail/(wd.w+2),fitZ*1.4,ZMAX);
+}
+function buildTour(){
+  const segs=[];
+  const fitK=()=>({x:FIT.x,y:FIT.y,z:fitZ});
+  let prev=fitK;
+  STOPS.forEach((st,i)=>{
+    const wd=st.word;
+    const k=()=>({x:wd.x,y:wd.y,z:stopZoom(wd)});
+    segs.push({type:'move',from:prev,to:k,dur:i===0?3.4:1.6,dipK:i===0?0:1});
+    segs.push({type:'hold',at:k,dur:i===0?2.4:1.5,stop:i});
+    prev=k;
+  });
+  segs.push({type:'move',from:prev,to:fitK,dur:3.8,dipK:0});
+  return segs;
+}
+function evalTour(tt){
+  let acc=0;
+  for(const s of tourSegs){
+    if(tt<acc+s.dur){
+      const u=(tt-acc)/s.dur;
+      if(s.type==='move'){
+        const A=s.from(),B=s.to(),e=easeIO(u);
+        const lzA=Math.log(A.z),lzB=Math.log(B.z);
+        const dist=Math.hypot(B.x-A.x,B.y-A.y);
+        const dip=Math.min(1.4,Math.log(1+dist*Math.max(A.z,B.z)/W))*s.dipK;
+        const lz=Math.max(Math.min(lzA,lzB),lerp(lzA,lzB,e)-dip*Math.sin(Math.PI*u));
+        return {x:lerp(A.x,B.x,e),y:lerp(A.y,B.y,e),z:Math.exp(lz),hold:-1};
+      }
+      const K=s.at();
+      return {x:K.x,y:K.y,z:K.z*(1+.06*u),hold:s.stop};
+    }
+    acc+=s.dur;
+  }
+  return null;
+}
+
+/* ---------- user control ---------- */
+function takeControl(){
+  if(state!=='free'){ state='free'; tourSegs=null; hideCap(); lastHold=-1; clearFocus(); tapWord=null; }
+  fly=null;
+}
+function flyTo(to,dur){ fly={from:{x:cam.x,y:cam.y,z:cam.z},to,t0:performance.now(),dur}; }
+function clampCam(){
+  cam.z=clamp(cam.z,zmin(),ZMAX);
+  cam.x=clamp(cam.x,80,920); cam.y=clamp(cam.y,40,1140);
+}
+function zoomAt(px,py,k){
+  const wx=cam.x+(px-W/2)/cam.z, wy=cam.y+(py-H/2)/cam.z;
+  cam.z=clamp(cam.z*k,zmin(),ZMAX);
+  cam.x=wx-(px-W/2)/cam.z; cam.y=wy-(py-H/2)/cam.z;
+  clampCam();
+}
+const ptrs=new Map(); let gest=null, lastTap={t:0,x:0,y:0};
+function gstart(){
+  const a=[...ptrs.values()];
+  gest=a.length===2?{d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1,cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2}:null;
+}
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),multi:false});
+  if(ptrs.size>1) ptrs.forEach(p=>p.multi=true);
+  takeControl(); gstart();
+});
+cv.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId); if(!p) return;
+  if(ptrs.size===1){
+    cam.x-=(e.clientX-p.x)/cam.z; cam.y-=(e.clientY-p.y)/cam.z; clampCam();
+    p.x=e.clientX; p.y=e.clientY;
+  }else if(ptrs.size===2&&gest){
+    p.x=e.clientX; p.y=e.clientY;
+    const a=[...ptrs.values()];
+    const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1, cx=(a[0].x+a[1].x)/2, cy=(a[0].y+a[1].y)/2;
+    cam.x-=(cx-gest.cx)/cam.z; cam.y-=(cy-gest.cy)/cam.z;
+    zoomAt(cx,cy,d/gest.d);
+    gest={d,cx,cy};
+  }
+});
+function wordAt(px,py){
+  const z=cam.z; let best=null,bd=1e12;
+  for(const w of words){
+    const dx=px-((w.px-cam.x)*z+W/2), dy=py-((w.py-cam.y)*z+H/2);
+    const lx=dx*w.pc+dy*w.ps, ly=-dx*w.ps+dy*w.pc;
+    if(Math.abs(lx)<w.w*z/2+6 && Math.abs(ly)<LH*z/2+6){const d=lx*lx+ly*ly; if(d<bd){bd=d;best=w;}}
+  }
+  return best;
+}
+function onTap(px,py){
+  const now=performance.now();
+  if(now-lastTap.t<320 && Math.hypot(px-lastTap.x,py-lastTap.y)<30){
+    lastTap.t=0; flyTo({x:FIT.x,y:FIT.y,z:fitZ},900); return;
+  }
+  lastTap={t:now,x:px,y:py};
+  const w=wordAt(px,py);
+  if(tapWord) setFocus(tapWord,false);
+  if(w){ tapWord=w; setFocus(w,true); showCap(w.l,2400); setTimeout(()=>{ if(tapWord===w){setFocus(w,false);tapWord=null;} },2400); }
+  else tapWord=null;
+}
+function endPtr(e){
+  const p=ptrs.get(e.pointerId); ptrs.delete(e.pointerId); gstart();
+  if(!p||e.type==='pointercancel') return;
+  if(!p.multi && Math.hypot(e.clientX-p.sx,e.clientY-p.sy)<8 && performance.now()-p.t<400) onTap(e.clientX,e.clientY);
+}
+cv.addEventListener('pointerup',endPtr);
+cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('wheel',e=>{
+  e.preventDefault(); takeControl();
+  zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0018)));
+},{passive:false});
+
+document.getElementById('replay').addEventListener('click',()=>{
+  tStart=performance.now(); state='build'; fly=null; tourSegs=null; lastHold=-1; dim=1; tapWord=null; bt=0; o=0;
+  hideCap(); clearFocus(); words.forEach(rerollOffsets);
+  elTitle.style.opacity=1; elHint.style.opacity=0;
+});
+
+/* ---------- render loop ---------- */
+function frame(now){
+  requestAnimationFrame(frame);
+  const t=Math.max(0,(now-tStart)/1000);
+  const dt=Math.min(.1,Math.max(0,(now-lastNow)/1000)); lastNow=now;
+  let hold=-1;
+
+  if(state==='build'){
+    const k=Math.min(1,t/8), f=.9+.1*(1-Math.pow(1-k,3));
+    cam.x=FIT.x; cam.y=FIT.y; cam.z=fitZ*f;
+    if(t>=BUILD_END){ state='bloom'; bt=0; }
+  }
+  if(state==='bloom'){            // built -> the tulip opens, holds, closes (one full cycle), then the tour starts
+    cam.x=FIT.x; cam.y=FIT.y; cam.z=fitZ;
+    bt+=dt;
+    if(bt>=BLOOM_P){ bt=BLOOM_P; state='tour'; tourSegs=buildTour(); tourT0=now; elTitle.style.opacity=0; }
+  }
+  if(state==='tour'){
+    const r=evalTour(Math.max(0,(now-tourT0)/1000));
+    if(!r){ state='free'; tourSegs=null; cam.x=FIT.x; cam.y=FIT.y; cam.z=fitZ; showHint(); }
+    else { cam.x=r.x; cam.y=r.y; cam.z=r.z; hold=r.hold; }
+  }
+  if(fly){
+    const u=clamp((now-fly.t0)/fly.dur,0,1), e=easeIO(u);
+    cam.x=lerp(fly.from.x,fly.to.x,e); cam.y=lerp(fly.from.y,fly.to.y,e);
+    cam.z=Math.exp(lerp(Math.log(fly.from.z),Math.log(fly.to.z),e));
+    if(u>=1) fly=null;
+  }
+  // after the tour the tulip keeps breathing (pauses while you are zoomed in or touching the screen)
+  if(state==='free' && t>=BUILD_END && cam.z<fitZ*1.8 && ptrs.size===0) bt+=dt;
+  o=bloomOpen(bt);
+  if(hold!==lastHold){
+    if(lastHold>=0) setFocus(STOPS[lastHold].word,false);
+    if(hold>=0){ setFocus(STOPS[hold].word,true); showCap(STOPS[hold].word.l); } else hideCap();
+    lastHold=hold;
+  }
+  dim+=(((hold>=0||tapWord)?.5:1)-dim)*.08;
+  active.forEach(w=>{ w.focus+=(w.ft-w.focus)*.12; if(w.ft===0&&w.focus<.01){w.focus=0;active.delete(w);} });
+
+  // draw
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalAlpha=1; ctx.fillStyle='#000'; ctx.fillRect(0,0,cv.width,cv.height);
+  const z=cam.z;
+  ctx.font=`${WGT} ${FS*z}px ${FONT}`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const hx=W/2-cam.x*z, hy=H/2-cam.y*z;
+  const bc={}, bs={};
+  for(const id in PIV){ const th=PIV[id].k*o; bc[id]=Math.cos(th); bs[id]=Math.sin(th); }
+
+  for(let i=0;i<words.length;i++){
+    const w=words[i];
+    let p=(t-w.delay)/WORD_DUR; if(p<=0){ w.px=NaN; continue; } if(p>1) p=1;
+    // resting position, moved by the bloom (side petals swing out, centre petal tilts back, leaves sway)
+    let wx=w.x, wy=w.y, c=w.c, s=w.s;
+    if(w.k){
+      const cc=bc[w.p], ss=bs[w.p];
+      wx=w.pvx+w.dx*cc-w.dy*ss; wy=w.pvy+w.dx*ss+w.dy*cc;
+      c=w.c*cc-w.s*ss; s=w.s*cc+w.c*ss;
+    }else if(w.p===3&&o>0){ wy=650+(w.y-650)*(1-.06*o); }
+    w.px=wx; w.py=wy; w.pc=c; w.ps=s;
+    if(p<1){ const k=Math.pow(1-p,3); wx+=w.ox*k; wy+=w.oy*k; const an=w.a+w.spin*k; c=Math.cos(an); s=Math.sin(an); }
+    const sx=wx*z+hx, sy=wy*z+hy, rad=(w.w*.5+FS)*z;
+    if(sx<-rad||sx>W+rad||sy<-rad||sy>H+rad) continue;
+
+    let a=p<1?Math.min(1,p*2.5):.9+.1*Math.sin(t*1.7+w.ph);
+    a*=1-(1-dim)*(1-w.focus);
+    ctx.globalAlpha=a;
+    if(p>=1&&w.focus===0&&(w.p>3||o<.002)){ ctx.fillStyle=w.css; }
+    else{
+      const m=p>=1?1:smooth((p-.3)/.7), f=w.focus;
+      let r=255+(w.r-255)*m, g=255+(w.g-255)*m, b=255+(w.b-255)*m;
+      if(p>=1&&w.p<=3){ const L=o*.16; r+=(255-r)*L; g+=(255-g)*L; b+=(255-b)*L; } // petals glow lighter as they open
+      r+=(255-r)*f; g+=(255-g)*f; b+=(255-b)*f;
+      ctx.fillStyle=`rgb(${r|0},${g|0},${b|0})`;
+    }
+    ctx.setTransform(dpr*c,dpr*s,-dpr*s,dpr*c,dpr*sx,dpr*sy);
+    if(w.focus>.03){ ctx.shadowColor='rgba(255,170,200,.95)'; ctx.shadowBlur=26*w.focus*dpr; ctx.fillText(w.t,0,0); ctx.shadowBlur=0; }
+    else ctx.fillText(w.t,0,0);
+  }
+  ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=1;
+}
+requestAnimationFrame(frame);
+window.__tulip={words:words.length,langs:LANGS.length};
+})();
+</script>
+</body>
+</html>
