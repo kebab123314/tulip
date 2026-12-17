@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>for you</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#1c0c0a}
+body{display:flex;align-items:center;justify-content:center}
+#s{position:relative;width:min(100vw,56.25vh);width:min(100vw,56.25dvh);aspect-ratio:9/16;container-type:inline-size;overflow:hidden;cursor:pointer;user-select:none}
+canvas{display:block;width:100%;height:100%}
+#s::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 60%,rgba(50,12,5,.45));pointer-events:none}
+.t{position:absolute;left:0;right:0;text-align:center;color:#fff8ee;font:600 7.8cqw/1.3 'Cormorant Garamond',Georgia,serif;text-shadow:0 .3cqw 2.5cqw rgba(80,20,0,.8);opacity:0;will-change:opacity}
+#intro{top:14%;padding:0 3cqw}
+#clock{top:5%;font-size:4.2cqw;letter-spacing:.8cqw}
+#end{top:17%;font:italic 500 15cqw 'Cormorant Garamond',Georgia,serif}
+</style>
+</head>
+<body>
+<div id="s">
+  <canvas id="c" width="720" height="1280" aria-label="Tulip field at sunset"></canvas>
+  <div class="t" id="intro">you like tulips right......</div>
+  <div class="t" id="clock"></div>
+  <div class="t" id="end">for you</div>
+</div>
+<script>
+const $=id=>document.getElementById(id),R=(a,b)=>a+Math.random()*(b-a);
+const gl=$('c').getContext('webgl',{alpha:false,antialias:false});
+const COL=[['#ff7a72','#e0233f','#870d28'],['#ffa6d0','#f0559a','#a01f62'],['#ffe6ea','#ffadbd','#d5607a'],['#ffd07a','#ff7a1f','#b8400a'],['#fff5ae','#ffcf2a','#d17f05'],['#fffdf6','#f7e4d6','#c59c88'],['#dcb0ff','#9a4fd0','#55218a']];
+
+/* paint every flower and grass tuft once */
+const atlas=document.createElement('canvas');atlas.width=atlas.height=1024;
+const x=atlas.getContext('2d');
+const cell=(px,py,w,f)=>{x.save();x.translate(px,py);x.beginPath();x.rect(0,0,w,256);x.clip();f();x.restore()};
+const shape=(d,f)=>{x.fillStyle=f;x.fill(new Path2D(d))};
+const grad=(a,b,c)=>{const q=x.createLinearGradient(30,20,80,112);q.addColorStop(0,a);q.addColorStop(.55,b);q.addColorStop(1,c);return q};
+COL.forEach(([a,b,k],n)=>[0,1].forEach(o=>{const i=n*2+o,s=o*10;cell(i%8*128,(i>>3)*256,128,()=>{
+  x.strokeStyle='#47802f';x.lineWidth=7;x.beginPath();x.moveTo(64,256);x.quadraticCurveTo(56,180,64,104);x.stroke();
+  const lg=x.createLinearGradient(0,130,0,256);lg.addColorStop(0,'#8cbc4c');lg.addColorStop(1,'#245220');
+  shape('M64 256C6 226 10 180 18 132C40 172 56 205 64 256Z',lg);
+  shape('M64 256C118 232 118 190 108 154C86 184 72 215 64 256Z',lg);
+  shape('M64 108C26 90 36 44 64 18C92 44 102 90 64 108Z',grad(b,b,k));
+  shape(`M64 112C22 112 14 68 ${30-s} 32C54 44 78 76 64 112Z`,grad(a,b,k));
+  shape(`M64 112C106 112 114 68 ${98+s} 32C74 44 50 76 64 112Z`,grad(b,b,k));
+  shape(`M64 112C34 104 38 ${66+s} 64 ${42+s}C90 ${66+s} 94 104 64 112Z`,grad(a,b,k));
+  x.strokeStyle='rgba(255,255,255,.45)';x.lineWidth=2;x.stroke(new Path2D(`M58 100C44 86 48 68 62 ${50+s}`));
+})}));
+for(let i=0;i<3;i++)cell(i*256,512,256,()=>{x.scale(1.6,2);for(let j=0;j<34;j++){const b=R(50,110),t=b+R(-48,48);x.strokeStyle=`hsl(${R(72,112)},${R(40,60)}%,${R(18,42)}%)`;x.lineWidth=R(1.5,4);x.beginPath();x.moveTo(b,128);x.quadraticCurveTo(b,R(50,90),t,R(5,75));x.stroke()}});
+
+/* place the field */
+const patch=(a,z)=>Math.random()<.14?Math.random()*7|0:Math.max(0,Math.min(6,(Math.sin(a*.25+Math.sin(z*.2094)*2)+Math.sin(z*.3142+a*.11)+2)*1.75|0));
+const items=[];
+const add=(n,w,tulip)=>{for(let i=0;i<n;i++)items.push({x:R(-w,w),z:R(0,60),tulip})};
+add(3000,34,0);add(4500,34,1);add(2600,11,1);
+items.sort((a,b)=>b.z-a.z);
+const N=items.length,data=[];
+for(const o of items){
+  const i=o.tulip?patch(o.x,o.z)*2+(Math.random()*2|0):Math.random()*3|0;
+  const px=o.tulip?i%8*128:i*256,py=o.tulip?(i>>3)*256:512,w=o.tulip?128:256;
+  const h=o.tulip?R(.75,1.15):R(.35,.7),half=o.tulip?.25:.625,ph=R(0,7);
+  for(const[cx,cy]of[[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])
+    data.push(o.x,o.z,h,ph,cx?half:-half,cy,(px+(cx?w-1:1))/1024,(py+(cy?1:255))/1024);
+}
+
+const prog=(v,f)=>{const p=gl.createProgram();[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]].forEach(([t,src])=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);gl.attachShader(p,s)});gl.linkProgram(p);const u={};return{p,u:n=>u[n]??=gl.getUniformLocation(p,n)}};
+const buf=a=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.STATIC_DRAW);return b};
+const use=(P,b,attrs,stride)=>{gl.useProgram(P.p);gl.bindBuffer(gl.ARRAY_BUFFER,b);for(const[n,size,at]of attrs){const l=gl.getAttribLocation(P.p,n);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,gl.FLOAT,false,stride,at)}};
+
+const sky=prog(`attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}`,
+`precision highp float;
+uniform vec3 top,mid,hor;uniform float hy,camX,camY,camZ,night,sunY,moonY,time;
+vec3 pal(float k){if(k<1.)return vec3(.88,.14,.25);if(k<2.)return vec3(.94,.33,.6);if(k<3.)return vec3(1.,.68,.74);if(k<4.)return vec3(1.,.48,.12);if(k<5.)return vec3(1.,.81,.16);if(k<6.)return vec3(.97,.89,.84);return vec3(.6,.31,.82);}
+void main(){
+ vec2 p=vec2(gl_FragCoord.x,1280.-gl_FragCoord.y);vec3 c;
+ if(p.y<hy){
+  float t=p.y/hy;
+  c=t<.6?mix(top,mid,t/.6):mix(mid,hor,(t-.6)/.4);
+  c+=vec3(.12,.07,.04)*smoothstep(.45,1.,sin(p.x*.008+time*.05+sin(p.y*.02)*2.)*sin(p.y*.045))*(1.-t);
+  float d=distance(p,vec2(216.,sunY)),m=distance(p,vec2(570.,moonY));
+  c=mix(c,vec3(1.,.94,.74),smoothstep(46.,43.,d));c+=vec3(.35,.2,.05)*exp(-d/90.)*(1.-t*t);
+  c=mix(c,vec3(1.,.98,.94),smoothstep(34.,31.,m)*night);c+=vec3(.2,.16,.14)*exp(-m/60.)*night*(1.-t*t);
+ }else{
+  float z=800.*camY/max(p.y-hy,1.);
+  vec2 w=vec2((p.x-360.)*z/800.+camX,z+camZ);
+  float k=floor(clamp((sin(w.x*.25+sin(w.y*.2094)*2.)+sin(w.y*.3142+w.x*.11)+2.)*1.75,0.,6.));
+  float h=fract(sin(dot(mod(floor(w*5.),vec2(289.)),vec2(12.9898,78.233)))*43758.5453);
+  c=mix(mix(vec3(.09,.17,.06),vec3(.29,.36,.13),h),pal(k),step(.7,h));
+  c=mix(c*mix(vec3(1.),vec3(.75,.5,.6),night),hor,smoothstep(9.,65.,z));
+ }
+ gl_FragColor=vec4(c,1.);
+}`);
+
+const field=prog(`attribute vec4 p,q;uniform float off,camX,camY,hy,time;varying vec2 uv;varying vec3 f;
+void main(){
+ float z=mod(p.y-off,60.),s=800./z;
+ float sx=360.+(p.x-camX+(q.x+sin(time*1.4+p.w)*.05*q.y)*p.z)*s,sy=hy+(camY-q.y*p.z)*s;
+ gl_Position=z<1.3?vec4(2.,2.,2.,1.):vec4(sx/360.-1.,1.-sy/640.,0.,1.);
+ uv=q.zw;
+ f=vec3(clamp((60.-z)/14.,0.,1.)*clamp((z-1.3)/.8,0.,1.),smoothstep(11.,62.,z),abs(q.x)<.3?q.y:0.);
+}`,
+`precision mediump float;
+uniform sampler2D tex;uniform vec3 tint,hor;uniform float night;varying vec2 uv;varying vec3 f;
+void main(){
+ vec4 c=texture2D(tex,uv);
+ c.rgb*=mix(tint,vec3(1.25,1.,1.15),night*smoothstep(.5,.8,f.z));
+ c.rgb=mix(c.rgb,hor*c.a,f.y);
+ gl_FragColor=c*f.x;
+}`);
+
+const fly=prog(`attribute vec3 p;uniform float time;varying float v;
+void main(){
+ gl_Position=vec4((p.x+sin(time*.6+p.z)*.03)*2.-1.,fract(p.y+time*.012)*2.-1.,0.,1.);
+ gl_PointSize=4.+4.*fract(p.z*3.);v=.5+.5*sin(time*2.+p.z*5.);
+}`,
+`precision mediump float;uniform float str;varying float v;
+void main(){float a=smoothstep(.5,.1,length(gl_PointCoord-.5))*v*str;gl_FragColor=vec4(vec3(1.,.86,.6)*a,0.);}`);
+
+const bSky=buf([-1,-1,3,-1,-1,3]),bField=buf(data),bFly=buf(Array.from({length:70},()=>[R(0,1),R(0,1),R(0,7)]).flat());
+gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+gl.generateMipmap(gl.TEXTURE_2D);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+
+const clamp=v=>Math.max(0,Math.min(1,v)),ease=(a,b,t)=>{const p=clamp((t-a)/(b-a));return p*p*(3-2*p)};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255),mix=(a,b,p)=>a.map((v,i)=>v+(b[i]-v)*p);
+const SKY=[['#e8844c','#ffac52','#ffdc98'],['#bd4256','#ff6a24','#ffb34a'],['#47204a','#b23c42','#ff7c30']].map(r=>r.map(rgb));
+const set=(P,o)=>{for(const n in o){const v=o[n];v.length?gl.uniform3fv(P.u(n),v):gl.uniform1f(P.u(n),v)}};
+
+let start=null,shown='';
+$('s').onclick=()=>start=null;
+function frame(now){
+  start??=now;
+  const t=(now-start)/1000,p=clamp(t/6.5),e=p*p*p*(p*(p*6-15)+10);
+  const d=ease(4,9,t),night=ease(11,16,t);
+  const camY=11-9.25*e,hy=1280*(.17+.24*e),camZ=t*1.1,camX=Math.sin(t*.25)*1.2,off=camZ%60;
+  const [top,mid,hor]=SKY[0].map((v,i)=>mix(mix(v,SKY[1][i],d),SKY[2][i],night));
+
+  use(sky,bSky,[['a',2,0]],0);
+  set(sky,{top,mid,hor,hy,camX,camY,camZ,night,time:t,sunY:hy-190+ease(0,14,t)*240,moonY:hy-30-ease(12,18,t)*hy*.55});
+  gl.drawArrays(gl.TRIANGLES,0,3);
+
+  use(field,bField,[['p',4,0],['q',4,16]],32);
+  set(field,{off,camX,camY,hy,time:t,night,hor,tint:mix(mix([1,1,1],[1,.85,.72],d),[.72,.48,.6],night)});
+  let lo=0,hi=N;
+  while(lo<hi){const m=lo+hi>>1;items[m].z>=off?lo=m+1:hi=m}
+  gl.drawArrays(gl.TRIANGLES,lo*6,(N-lo)*6);   // far flowers first
+  gl.drawArrays(gl.TRIANGLES,0,lo*6);          // then near ones
+
+  use(fly,bFly,[['p',3,0]],0);
+  set(fly,{time:t,str:.4+.5*night});
+  gl.drawArrays(gl.POINTS,0,70);
+
+  $('intro').style.opacity=ease(.8,1.8,t)*(1-ease(5.6,6.6,t));
+  const m=Math.round(1050+150*clamp((t-6.8)/8.4)),label=`${m/60|0}:${String(m%60).padStart(2,'0')} ${m<1155?'☀':'☾'}`;
+  if(label!==shown)$('clock').textContent=shown=label;
+  $('clock').style.opacity=ease(6.6,7.4,t)*.9;
+  $('end').style.opacity=ease(15.5,17,t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
